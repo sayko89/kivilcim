@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300" role="img" aria-label="Kıvılcım: tarayıcıda 37 kısa zihin oyunu">
+  <defs>
+    <pattern id="g" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#FF4FD8" stroke-opacity=".10"/></pattern>
+    <radialGradient id="r" cx=".75" cy=".1" r=".8"><stop offset="0" stop-color="#2A0F5C"/><stop offset="1" stop-color="#0B0620"/></radialGradient>
+  </defs>
+  <rect width="1200" height="300" fill="url(#r)"/><rect width="1200" height="300" fill="url(#g)"/>
+  <g transform="translate(44 52) scale(.3)">
+    <path transform="translate(-90 -54)" fill="#FFC400" d="M224 64h64v96h64v64h64v64h-64v64h-64v96h-64v-96h-64v-64H96v-64h64v-64h64z"/><path transform="translate(-90 -54)" fill="#F5F1FF" d="M224 224h64v64h-64z"/>
+  </g>
+  <g font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace">
+    <text x="165" y="128" font-size="76" font-weight="700" fill="#FF4FD8">Kıvılcım</text>
+    <text x="160" y="123" font-size="76" font-weight="700" fill="#FFC400">Kıvılcım</text>
+    <text x="46" y="206" font-size="27" fill="#00E5FF">Tarayıcıda 37 kısa zihin oyunu.</text>
+    <text x="46" y="250" font-size="20" fill="#B3A6E0">Kayıt yok · Ücret yok · Çevrimdışı da çalışır</text>
+  </g>
+  <!-- Kaybolan Rota ızgarası -->
+  <g transform="translate(880 34)" fill="#170F33" stroke="#3D2E78" stroke-width="3">
+    <path d="M0 0h42v42H0zM48 0h42v42H48zM96 0h42v42H96zM144 0h42v42h-42zM192 0h42v42h-42zM0 48h42v42H0zM48 48h42v42H48zM96 48h42v42H96zM144 48h42v42h-42zM192 48h42v42h-42zM0 96h42v42H0zM48 96h42v42H48zM96 96h42v42H96zM144 96h42v42h-42zM192 96h42v42h-42zM0 144h42v42H0zM48 144h42v42H48zM96 144h42v42H96zM144 144h42v42h-42zM192 144h42v42h-42zM0 192h42v42H0zM48 192h42v42H48zM96 192h42v42H96zM144 192h42v42h-42zM192 192h42v42h-42z"/>
+    <path fill="#39FF6A" stroke="#39FF6A" d="M0 192h42v42H0zM0 144h42v42H0zM48 144h42v42H48zM96 144h42v42H96zM96 96h42v42H96zM96 48h42v42H96zM144 48h42v42h-42zM192 48h42v42h-42zM192 0h42v42h-42z"/>
+    <path fill="none" stroke="#0B0620" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" d="M21 213V165H117V69H213V21"/>
+  </g>
+</svg>

@@ -5,6 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0B0620">
 <title>Kıvılcım: zihin oyunları</title>
+<meta name="description" content="Tarayıcıda çalışan 37 kısa zihin oyunu: hafıza, dikkat, esneklik, problem çözme, görsel algı ve uzamsal akıl yürütme. Kayıt yok, ücret yok.">
+<link rel="canonical" href="https://sayko89.github.io/kivilcim/">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Kıvılcım: Arcade Zihin Oyunları">
+<meta property="og:description" content="37 kısa zihin oyunu. Kayıt yok, ücret yok, kurulum yok.">
+<meta property="og:url" content="https://sayko89.github.io/kivilcim/">
+<meta property="og:image" content="https://sayko89.github.io/kivilcim/assets/ekran/ana-sayfa.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
@@ -448,7 +458,7 @@ html:root:not([data-arcade-off]){
   color-scheme:dark;
 }
 body{font-family:var(--vt);font-size:1.32rem;line-height:1.35;letter-spacing:.01em;
-  background:radial-gradient(1200px 600px at 50% -10%,#2A0F5C 0%,transparent 60%),
+  background:radial-gradient(1200px 600px at 50% -10%,#2A0F5C 0%,transparent 60%) no-repeat,
     linear-gradient(transparent 0 calc(100% - 1px),rgba(255,79,216,.07) calc(100% - 1px)) 0 0/100% 32px,
     linear-gradient(90deg,transparent 0 calc(100% - 1px),rgba(0,229,255,.06) calc(100% - 1px)) 0 0/32px 100%,var(--bg)}
 body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:50;
@@ -562,6 +572,29 @@ kbd{font-family:var(--vt);font-size:.95rem;border-color:var(--line)}
 .sessions{font-family:var(--vt);font-size:1.15rem}
 :focus-visible{outline:3px solid var(--c-orange);outline-offset:3px}
 @media (prefers-reduced-motion:reduce){body::after{display:none}}
+/* Bu iki animasyon süs değil, oyunun kendisi: hareket azaltma açıkken de geçişsiz çalışmalı */
+@media (prefers-reduced-motion:reduce){
+  .steps2 span{animation:fadein .01s forwards!important;animation-delay:var(--d,0s)!important}
+  .steps2.hide span{animation:fadein .01s forwards,fadeout .01s forwards!important;animation-delay:var(--d),var(--h)!important}
+  .dotsw.flash .dotp svg{animation:hideit .01s linear forwards!important;animation-delay:var(--hide,1.2s)!important}
+}
+/* duraklatma */
+.play{position:relative}
+.pausebox{position:absolute;inset:64px 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center}
+.pausebox[hidden]{display:none}
+.pausebox h2{font-size:1.1rem;color:var(--c-orange)}
+.pausebox p{margin:0;color:var(--muted);max-width:32ch}
+.play.frozen .pbody{visibility:hidden}
+.play.frozen .pbody *{animation-play-state:paused!important}
+/* satırlar eşit kalsın: harf ya da rakam içeren satır uzayınca çizgi karelerle kayıyordu */
+.rgrid,.sudoku{grid-auto-rows:minmax(0,1fr)}
+.rc{min-width:0;min-height:0;line-height:1}
+.tstatus,.lightbtn{grid-column:1/-1}
+@media (max-width:430px){
+  .top{gap:8px}.brand{font-size:.8rem;gap:6px}.nav{gap:6px}.ghost{font-size:.55rem;padding:10px 8px}
+  .hud{flex-wrap:wrap;gap:6px 8px}.hud .gname{order:-1;flex:0 0 100%}.hud .lvl{margin-right:auto}
+  .pausebox{top:90px}
+}
 </style>
 </head><body><div class="wrap" id="app"></div>
 <script>
@@ -579,10 +612,12 @@ const Core=(function(){
     return{score:Math.max(0,Math.round(r.score)),accuracy:Math.round(clamp(acc,0,1)*1000)/1000,
       reactionTime:rt==null?null:Math.round(rt),level:r.maxLevel,mistakes:r.mistakes};
   }
-  /* Adaptif zorluk: yalnızca mevcut başlangıç seviyesinde oynanan son 3 oyuna bakar.
+  /* Adaptif zorluk: mevcut başlangıç seviyesinde art arda oynanan son 3 oyuna bakar;
+     araya başka seviye girdiyse ondan önceki oyunlar sayılmaz.
      En az 2 oyun gerekir; böylece tek bir iyi ya da kötü oyun seviyeyi oynatmaz. */
   function nextStartLevel(cur,history,max){
-    const w=history.filter(h=>h.startLevel===cur).slice(-3);
+    const w=[];
+    for(let i=history.length-1;i>=0&&w.length<3&&history[i].startLevel===cur;i--)w.push(history[i]);
     if(w.length<2)return cur;
     const a=mean(w.map(h=>h.accuracy));
     if(a>0.9)return Math.min(max,cur+1);
@@ -603,9 +638,37 @@ const Core=(function(){
   }
   const fmtSec=ms=>ms==null?'—':(ms/1000).toFixed(2).replace('.',',')+' sn';
   const fmtPct=a=>'%'+Math.round(a*100);
+  /* "3'ten", "6'dan" gibi ayrılma eki (1-19 arası seviyeler için). */
+  function fromLevel(n){return n+"'"+({3:'ten',4:'ten',5:'ten',6:'dan',9:'dan',0:n===10?'dan':'den'}[n%10]||'den')}
+  /* Yedek dosyasını doğrular: tanınmayan oyunları ve bozuk kayıtları atar, yalnızca beklenen alanları alır. */
+  function parseBackup(text,games){
+    let d;try{d=JSON.parse(text)}catch(e){return null}
+    if(!d||typeof d!=='object'||!Array.isArray(d.history))return null;
+    const num=(v,lo,hi)=>typeof v==='number'&&isFinite(v)?clamp(v,lo,hi):null;
+    const history=[];
+    for(const h of d.history){
+      if(!h||!games.includes(h.gameId))continue;
+      const score=num(h.score,0,1e7),accuracy=num(h.accuracy,0,1),timestamp=num(h.timestamp,1,8.64e15);
+      if(score==null||accuracy==null||timestamp==null)continue;
+      const extra={};
+      if(h.extra&&typeof h.extra==='object')for(const k of Object.keys(h.extra).slice(0,30))
+        if(/^\w{1,30}$/.test(k)&&num(h.extra[k],-1e12,1e12)!=null)extra[k]=h.extra[k];
+      history.push({id:/^\w{1,40}$/.test(h.id)?h.id:'r'+timestamp+h.gameId,userId:'',gameId:h.gameId,score,accuracy,
+        reactionTime:num(h.reactionTime,0,1e9),level:num(h.level,1,99)||1,startLevel:num(h.startLevel,1,99)||1,
+        mistakes:num(h.mistakes,0,1e6),timestamp,input:['dokunmatik','fare','klavye'].includes(h.input)?h.input:'fare',extra});
+    }
+    const levels={};
+    if(d.levels&&typeof d.levels==='object')for(const g of games){const n=num(d.levels[g],1,99);if(n!=null)levels[g]=Math.round(n)}
+    return{history,levels};
+  }
+  /* İki geçmişi kimliğe göre birleştirir; aynı yedeği iki kez yüklemek kayıtları çoğaltmaz. */
+  function mergeHistory(a,b){
+    const ids=new Set(a.map(h=>h.id));
+    return a.concat(b.filter(h=>!ids.has(h.id)&&ids.add(h.id))).sort((x,y)=>x.timestamp-y.timestamp);
+  }
   /* Tekrar üretilebilir rastgelelik (testler için). */
   function rng(seed){let x=seed>>>0||1;return()=>{x^=x<<13;x>>>=0;x^=x>>17;x^=x<<5;x>>>=0;return x/4294967296}}
-  return{mean,clamp,points,summarize,nextStartLevel,compare,fmtSec,fmtPct,rng};
+  return{mean,clamp,points,summarize,nextStartLevel,compare,fromLevel,parseBackup,mergeHistory,fmtSec,fmtPct,rng};
 })();
 if(typeof module!=='undefined')module.exports=Core;
 </script>
@@ -618,6 +681,9 @@ const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
 const rnd=n=>Math.floor(Math.random()*n);
 const pick=a=>a[rnd(a.length)];
+/* Oyun saati: duraklatılınca ilerlemez. Süre ölçen her yer performance.now() yerine bunu kullanır. */
+let frozenAt=null,lost=0;
+const now=()=>(frozenAt==null?performance.now():frozenAt)-lost;
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -664,8 +730,10 @@ try{
   const raw=localStorage.getItem(KEY);
   if(raw){const p=JSON.parse(raw);S=Object.assign(defaults(),p);S.settings=Object.assign(defaults().settings,p.settings||{});S.levels=S.levels||{}}
 }catch(e){}
+/* Oyunlar S'e doğrudan başvurur; bu yüzden nesne değiştirilmez, içi yenilenir. */
+function replaceState(n){for(const k in S)delete S[k];Object.assign(S,n)}
 /* v1 kayıtlarını yeni veri modeline taşı */
-S.history=(S.history||[]).map((h,i)=>h.gameId?h:{id:'r'+(h.t||i),userId:S.userId,gameId:h.g,score:h.s,accuracy:h.acc,
+S.history=(Array.isArray(S.history)?S.history:[]).filter(Boolean).map((h,i)=>h.gameId?h:{id:'r'+(h.t||i),userId:S.userId,gameId:h.g,score:h.s,accuracy:h.acc,
   reactionTime:h.rt==null?null:h.rt,level:1,startLevel:1,mistakes:null,timestamp:h.t||Date.now(),input:h.input||'fare',extra:{}});
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 save();
@@ -674,7 +742,7 @@ const today=()=>ymd(new Date());
 const dayOf=h=>ymd(new Date(h.timestamp));
 const hist=g=>S.history.filter(h=>h.gameId===g);
 function best(g,input){const a=hist(g).filter(h=>!input||h.input===input).map(h=>h.score);return a.length?Math.max(...a):null}
-function last(g){const a=hist(g);return a.length?a[a.length-1]:null}
+function last(g,input){const a=hist(g).filter(h=>!input||h.input===input);return a.length?a[a.length-1]:null}
 function startLevel(g){return Core.clamp(S.levels[g]||1,1,GAMES[g].maxLevel)}
 function streak(){
   const days=new Set(S.history.map(dayOf));const d=new Date();
@@ -694,7 +762,11 @@ const INPUT_LABEL={dokunmatik:'Dokunmatik',fare:'Fare',klavye:'Klavye'};
 let inputKind=matchMedia('(pointer: coarse)').matches?'dokunmatik':'fare';
 let keyHandler=null;
 document.addEventListener('pointerdown',e=>{inputKind=(e.pointerType==='touch'||e.pointerType==='pen')?'dokunmatik':'fare'},true);
-document.addEventListener('keydown',e=>{if(!['Tab','Shift','Alt','Control','Meta'].includes(e.key))inputKind='klavye';if(keyHandler)keyHandler(e)});
+document.addEventListener('keydown',e=>{if(!['Tab','Shift','Alt','Control','Meta'].includes(e.key))inputKind='klavye';
+  if(e.key==='Escape'&&current&&current.alive){e.preventDefault();current.frozen?current.thaw():current.freeze();return}
+  if(e.ctrlKey||e.metaKey||e.altKey)return; /* Ctrl+R gibi tarayıcı kısayollarına dokunma */
+  if(keyHandler)keyHandler(e)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&current)current.freeze()});
 let ac=null;
 function beep(ok){
   if(!S.settings.sound)return;
@@ -794,11 +866,11 @@ function intro(id,fromW,afterPractice){
 
 /* ---------- saat (duraklatılabilir) ---------- */
 function Clock(ms,onTick,onEnd){
-  let left=ms,lastT=null,paused=false,done=false,raf;
-  const f=t=>{if(done)return;if(lastT!==null&&!paused)left-=t-lastT;lastT=t;
+  let left=ms,lastT=null,paused=false,frozen=false,done=false,raf;
+  const f=t=>{if(done)return;if(lastT!==null&&!paused&&!frozen)left-=t-lastT;lastT=t;
     if(left<=0){done=true;onTick(0);onEnd();return}onTick(left/ms);raf=requestAnimationFrame(f)};
   raf=requestAnimationFrame(f);
-  return{pause(){paused=true},resume(){paused=false},stop(){done=true;cancelAnimationFrame(raf)},get left(){return left}};
+  return{pause(){paused=true},resume(){paused=false},freeze(v){frozen=v},stop(){done=true;cancelAnimationFrame(raf)},get left(){return left}};
 }
 
 /* ---------- GameSession: tüm oyunların ortak motoru ---------- */
@@ -810,6 +882,7 @@ function play(id,fromW,practice){
       <button class="icon" id="quit" aria-label="Oyundan çık">✕</button>
       <span class="gname">${G.name}${practice?' (deneme)':''}</span>
       <span class="lvl" id="lvl">Seviye ${lv0}</span>
+      <button class="icon" id="pause" aria-label="Duraklat">⏸</button>
       <button class="icon" id="snd" aria-label="Sesi aç ya da kapat" aria-pressed="${S.settings.sound}">${S.settings.sound?'🔊':'🔇'}</button>
       <span class="score" aria-live="off">0</span>
     </div>
@@ -818,11 +891,16 @@ function play(id,fromW,practice){
       <div class="stage" aria-live="polite"></div>
       <div class="side"><div class="opts"></div><p class="hint" aria-live="polite"></p></div>
     </div>
+    <div class="pausebox" role="dialog" aria-label="Oyun duraklatıldı" hidden>
+      <h2>Duraklatıldı</h2><p>Süre durdu, soru gizlendi. Hazır olunca kaldığın yerden devam et.</p>
+      <button class="primary" id="cont">Devam et</button>
+    </div>
   </main>`);
   const root=$('.play');
   const s=new Session(G,root,practice,lv0,fromW);
   current=s;
   $('#quit').onclick=()=>{s.stop();current=null;fromW?home():intro(id,fromW)};
+  $('#pause').onclick=()=>s.frozen?s.thaw():s.freeze();$('#cont').onclick=()=>s.thaw();
   $('#snd').onclick=e=>{S.settings.sound=!S.settings.sound;save();e.currentTarget.textContent=S.settings.sound?'🔊':'🔇';e.currentTarget.setAttribute('aria-pressed',S.settings.sound)};
   try{G.run(s)}catch(err){console.error(err);s.stop();current=null;home()}
 }
@@ -831,7 +909,7 @@ class Session{
   constructor(G,root,practice,level,fromW){
     Object.assign(this,{G,root,practice,level,startLevel:level,maxLevel:level,fromW,
       score:0,correct:0,mistakes:0,combo:0,bestCombo:0,rts:[],inputs:{},extra:{},accuracy:null,
-      stopped:false,ended:false,_t:[],_raf:[],_clock:null});
+      stopped:false,ended:false,frozen:false,_t:new Set(),_raf:[],_clock:null});
     this.stage=$('.stage',root);this.opts=$('.opts',root);this.hintEl=$('.hint',root);
     this.barEl=$('.bar i',root);this.scoreEl=$('.score',root);this.lvlEl=$('#lvl',root);
   }
@@ -864,11 +942,32 @@ class Session{
     this.later(()=>el.classList.remove(kind),ms);
   }
   progress(f){this.barEl.style.transform=`scaleX(${Core.clamp(f,0,1)})`}
-  later(fn,ms){const id=setTimeout(()=>{if(this.alive)fn()},ms);this._t.push(id);return id}
-  every(fn,ms){const id=setInterval(()=>{if(this.alive)fn()},ms);this._t.push(id);return id}
+  /* Zamanlayıcılar duraklatılabilir: donunca kalan süre saklanır, devam edince yeniden kurulur. */
+  _arm(t){t.at=now();t.id=setTimeout(()=>{
+    if(t.every){t.left=t.every;this._arm(t)}else this._t.delete(t);
+    if(this.alive)t.fn()},t.left)}
+  later(fn,ms,every){const t={fn,left:ms,every};this._t.add(t);if(!this.frozen)this._arm(t);return t}
+  every(fn,ms){return this.later(fn,ms,ms)}
+  cancel(t){if(t){clearTimeout(t.id);this._t.delete(t)}}
+  freeze(){
+    if(!this.alive||this.frozen)return;
+    this._t.forEach(t=>{clearTimeout(t.id);t.left=Math.max(0,t.left-(now()-t.at))});
+    this.frozen=true;frozenAt=performance.now();this._clock&&this._clock.freeze(true);this._ui(true);
+  }
+  thaw(){
+    if(!this.frozen)return;
+    this._unfreeze();this._t.forEach(t=>this._arm(t));this._clock&&this._clock.freeze(false);this._ui(false);
+  }
+  _unfreeze(){if(frozenAt!=null){lost+=performance.now()-frozenAt;frozenAt=null}this.frozen=false}
+  _ui(on){
+    if(on)this._focus=document.activeElement;
+    this.root.classList.toggle('frozen',on);$('.pbody',this.root).inert=on;$('.pausebox',this.root).hidden=!on;
+    const b=$('#pause',this.root);b.textContent=on?'▶':'⏸';b.setAttribute('aria-label',on?'Devam et':'Duraklat');
+    const f=on?$('#cont',this.root):this._focus;if(f&&f.isConnected)f.focus({preventScroll:true});
+  }
   loop(fn){
     let lastT=null;const self=this,idx=this._raf.length;
-    const f=t=>{if(!self.alive)return;const dt=lastT==null?0:Math.min(.05,(t-lastT)/1000);lastT=t;if(fn(dt,t)===false)return;self._raf[idx]=requestAnimationFrame(f)};
+    const f=t=>{if(!self.alive)return;if(self.frozen){lastT=null;self._raf[idx]=requestAnimationFrame(f);return}const dt=lastT==null?0:Math.min(.05,(t-lastT)/1000);lastT=t;if(fn(dt,t)===false)return;self._raf[idx]=requestAnimationFrame(f)};
     this._raf.push(requestAnimationFrame(f));
   }
   timer(ms,onEnd){
@@ -877,8 +976,12 @@ class Session{
   }
   pause(){this._clock&&this._clock.pause()}
   resume(){this._clock&&this._clock.resume()}
-  key(fn){keyHandler=e=>{if(this.alive)fn(e)}}
-  _clear(){this._t.forEach(t=>{clearTimeout(t);clearInterval(t)});this._raf.forEach(cancelAnimationFrame);this._clock&&this._clock.stop();keyHandler=null}
+  /* Basılı tutulan tuş tekrarları yok sayılır (yoksa art arda cevap verilir); gezinmeli oyunlar repeat ile açar. */
+  key(fn,repeat){keyHandler=e=>{
+    if(!this.alive||this.frozen)return;
+    if(e.repeat&&!repeat){if(e.key===' '||e.key.startsWith('Arrow'))e.preventDefault();return}
+    fn(e)}}
+  _clear(){this._t.forEach(t=>clearTimeout(t.id));this._t.clear();this._unfreeze();this._raf.forEach(cancelAnimationFrame);this._clock&&this._clock.stop();keyHandler=null}
   stop(){if(this.stopped)return;this.stopped=true;this._clear();this.G.cleanup&&this.G.cleanup(this)}
   end(){
     if(!this.alive)return;this.ended=true;this._clear();
@@ -887,7 +990,7 @@ class Session{
     S.seen[id]=true;
     const sum=Core.summarize(this);
     const input=Object.keys(this.inputs).sort((a,b)=>this.inputs[b]-this.inputs[a])[0]||inputKind;
-    const prev=last(id),prevBest=best(id);
+    const prev=last(id,input),prevBest=best(id,input);
     const rec={id:'r'+Date.now().toString(36)+rnd(1e4),userId:S.userId,gameId:id,...sum,startLevel:this.startLevel,
       timestamp:Date.now(),input,extra:Object.assign({bestCombo:this.bestCombo},this.extra)};
     S.history.push(rec);
@@ -909,12 +1012,12 @@ function quiz(s,cfg){
     s.opts.innerHTML=(item.options||[]).map(o=>`<button class="opt" data-v="${esc(o.value)}">${o.label}${o.keyLabel?`<kbd>${o.keyLabel}</kbd>`:''}</button>`).join('');
     $$('.opt',s.opts).forEach(b=>b.onclick=()=>answer(b.dataset.v));
     if(!s.practice||item.noScore)s.hint(item.cap||'');
-    shown=performance.now();busy=false;
+    shown=now();busy=false;
     cfg.onShow&&cfg.onShow(item,st);
   }
   function answer(v){
     if(busy||!s.alive)return;busy=true;
-    const rt=performance.now()-shown,right=v===String(item.correct);
+    const rt=now()-shown,right=v===String(item.correct);
     if(!item.noScore){
       n++;
       if(right){s.hit({rt});st.correct=(st.correct||0)+1}else s.miss();
@@ -951,8 +1054,8 @@ function result(id,fromW,rec,prev,prevBest,nextLv){
   const next=fromW?w.games.find(g=>!w.done.includes(g)):null;
   const msg=Core.compare(rec,prev,prevBest);
   let lvMsg='';
-  if(nextLv>rec.startLevel)lvMsg=`Son oyunlarda çok iyiydin; bir sonraki oyuna seviye ${nextLv}'den başlayacaksın.`;
-  else if(nextLv<rec.startLevel)lvMsg=`Zorluğu biraz azalttık; bir sonraki oyuna seviye ${nextLv}'den başlayacaksın.`;
+  if(nextLv>rec.startLevel)lvMsg=`Son oyunlarda çok iyiydin; bir sonraki oyuna seviye ${Core.fromLevel(nextLv)} başlayacaksın.`;
+  else if(nextLv<rec.startLevel)lvMsg=`Zorluğu biraz azalttık; bir sonraki oyuna seviye ${Core.fromLevel(nextLv)} başlayacaksın.`;
   const extra=G.stats(rec.extra,rec).filter(Boolean);
   show(`${topbar()}
   <main class="result">
@@ -1053,17 +1156,33 @@ function settings(){
     <h1 class="big">Ayarlar</h1>
     <div class="set"><label for="s1"><b>Ses efektleri</b><span>Doğru ve yanlış cevaplarda kısa bir ses çalar. Oyun sırasında hoparlör simgesiyle de kapatılabilir.</span></label><input type="checkbox" class="sw" id="s1" ${S.settings.sound?'checked':''}></div>
     <div class="set"><label for="s2"><b>Renk körü dostu mod</b><span>Renge dayanan oyunlar konum, desen ya da şekil kullanır; “Değişeni Bul” renk değişikliği yapmaz.</span></label><input type="checkbox" class="sw" id="s2" ${S.settings.cb?'checked':''}></div>
+    <div class="set"><div><b>Verilerimi yedekle</b><span>Skor geçmişini ve seviyelerini bir dosyaya indirir. Dosya yalnızca sende kalır.</span></div><button class="secondary" id="exp">İndir</button></div>
+    <div class="set"><div><b>Yedekten yükle</b><span id="impmsg" role="status">Başka bir cihazdan indirdiğin yedeği ekler. Buradaki kayıtların silinmez.</span></div><button class="secondary" id="imp">Dosya seç</button><input type="file" id="impf" accept=".json,application/json" hidden></div>
     <div class="set"><div><b>Seviyeleri sıfırla</b><span>Tüm oyunlar seviye 1'den başlar. Skor geçmişin korunur.</span></div><button class="secondary" id="rl">Sıfırla</button></div>
     <div class="set"><div><b>Tüm verilerimi sil</b><span>Skorlar, seri, seviyeler ve ayarlar bu tarayıcıdan silinir. Bu işlem geri alınamaz.</span></div><button class="secondary danger" id="wipe">Verileri sil</button></div>
   </main>`);
   $('#s1').onchange=e=>{S.settings.sound=e.target.checked;save()};
   $('#s2').onchange=e=>{S.settings.cb=e.target.checked;save()};
+  $('#exp').onclick=()=>{
+    const url=URL.createObjectURL(new Blob([JSON.stringify({app:'kivilcim',version:1,history:S.history,levels:S.levels})],{type:'application/json'}));
+    const a=document.createElement('a');a.href=url;a.download=`kivilcim-yedek-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  };
+  $('#imp').onclick=()=>$('#impf').click();
+  $('#impf').onchange=async e=>{
+    const file=e.target.files[0],msg=$('#impmsg');if(!file)return;e.target.value='';
+    const d=Core.parseBackup(await file.text(),IDS);
+    if(!d){msg.textContent='Bu dosya bir Kıvılcım yedeği değil; hiçbir şey değişmedi.';return}
+    const n=S.history.length;
+    S.history=Core.mergeHistory(S.history,d.history.map(h=>({...h,userId:S.userId})));
+    for(const g in d.levels)S.levels[g]=Core.clamp(Math.max(S.levels[g]||1,d.levels[g]),1,GAMES[g].maxLevel);
+    save();msg.textContent=`${S.history.length-n} yeni kayıt eklendi.`;
+  };
   $('#rl').onclick=()=>{if(confirm('Tüm oyunların seviyesi 1 olsun mu?')){S.levels={};save();home()}};
-  $('#wipe').onclick=()=>{if(confirm('Tüm skorların ve ayarların silinsin mi?')){S=defaults();save();home()}};
+  $('#wipe').onclick=()=>{if(confirm('Tüm skorların ve ayarların silinsin mi?')){replaceState(defaults());save();home()}};
 }
 
 const VIEWS={home,progress,settings};
-return{register,home,svg,SHAPES,$,$$,rnd,pick,shuffle,esc,quiz,YN,beep,
+return{now,register,home,svg,SHAPES,$,$$,rnd,pick,shuffle,esc,quiz,YN,beep,
   get S(){return S},get inputKind(){return inputKind}};
 })();
 </script>
@@ -1168,12 +1287,12 @@ register({id:'hafiza',name:'Hafıza ızgarası',cat:'hafiza',skill:'Görsel haf�
       s.later(()=>{
         target.forEach(i=>tiles[i].classList.remove('lit'));
         tiles.forEach(t=>t.disabled=false);
-        s.hint(`Yanan kareleri seç. ${n} kare kaldı.`);t0=lastTap=performance.now();
+        s.hint(`Yanan kareleri seç. ${n} kare kaldı.`);t0=lastTap=K.now();
         tiles[0].focus({preventScroll:true});
       },450+900+n*180);
       tiles.forEach(t=>t.onclick=()=>{
         if(failed||t.disabled)return;
-        const i=+t.dataset.i;t.disabled=true;const now=performance.now();
+        const i=+t.dataset.i;t.disabled=true;const now=K.now();
         if(target.has(i)){
           found.add(i);t.classList.add('hit');t.textContent='✓';s.hit({rt:now-lastTap});lastTap=now;
           if(found.size===n){
@@ -1263,14 +1382,14 @@ register({id:'rota',name:'Kaybolan Rota',cat:'hafiza',skill:'Görsel hafıza',gl
       let phase='show',k=1,rm=0,t0=0,lastT=0,lastCell=null,dragging=false;
       s.later(()=>{
         route.forEach(i=>cells[i].classList.remove('on'));decoy.forEach(i=>cells[i].classList.remove('decoy'));
-        draw(pl,[route[0]]);draw(dl,[]);phase='input';t0=lastT=performance.now();lastCell=route[0];
+        draw(pl,[route[0]]);draw(dl,[]);phase='input';t0=lastT=K.now();lastCell=route[0];
         s.hint('B’den başla ve rotayı yeniden oluştur.');
       },showMs);
       function handle(i,fromDrag){
         if(phase!=='input'||i==null)return;
         if(i===route[k-1]||cells[i].classList.contains('got')||i===route[0])return;
         if(fromDrag&&!adj(i,route[k-1],g))return; /* sürüklerken köşeden kayan dokunuşları sayma */
-        const now=performance.now();
+        const now=K.now();
         if(i===route[k]){
           cells[i].classList.add('got');s.hit({rt:now-lastT});lastT=now;k++;
           draw(pl,route.slice(0,k));
@@ -1350,7 +1469,7 @@ register({id:'kural',name:'Kural Değişti',cat:'esneklik',skill:'Bilişsel esne
     st.need=needFor();st.banner='Kural: '+ruleText(RULES[0],cb);
     function doSwitch(){
       const opts=pool().filter(i=>i!==st.rule);st.rule=opts[rnd(opts.length)];
-      st.since=0;st.need=needFor();st.switchT=performance.now();st.switchN=0;st.run=0;st.adapting=true;st.errsAfter=0;st.hinted=false;
+      st.since=0;st.need=needFor();st.switchT=K.now();st.switchN=0;st.run=0;st.adapting=true;st.errsAfter=0;st.hinted=false;
       s.extra.switches++;
       if(s.practice||s.level<=1){st.banner='Yeni kural: '+ruleText(RULES[st.rule],cb);st.flash=true}
       else if(s.level===2){st.banner='Kural değişti! Yenisini keşfet.';st.flash=true}
@@ -1370,7 +1489,7 @@ register({id:'kural',name:'Kural Değişti',cat:'esneklik',skill:'Bilişsel esne
       after(it,right,rt,st){
         if(st.adapting){
           st.switchN++;
-          if(right){st.run++;if(st.run>=3){st.adapting=false;adaptT.push(performance.now()-st.switchT);adaptN.push(st.switchN);
+          if(right){st.run++;if(st.run>=3){st.adapting=false;adaptT.push(K.now()-st.switchT);adaptN.push(st.switchN);
             if(!s.practice&&st.switchN<=6&&adaptN.length%2===0)s.setLevel(s.level+1)}}
           else{st.run=0;st.errsAfter++;
             if(st.errsAfter>=3&&!st.hinted){st.hinted=true;s.hint('İpucu: kural değişmiş olabilir.',true)}
@@ -1434,10 +1553,12 @@ register({id:'cift',name:'Çift Görev',cat:'dikkat',skill:'Bölünmüş dikkat'
         const lures=[['circle','red'],['square','blue'],['triangle','green']];
         if(s.level>=3)lures.push(['circle','sky'],['circle','blue','outline']);
         if(s.level>=5)lures.push(['square','blue'],['circle','sky']);
-        const [sh,c,o]=pick(lures);return{html:shapeHtml(sh,c,!!o),target};
+        /* renk körü modunda çeldiriciler yalnızca renkle ayrışmaz */
+        const ok=S.settings.cb?lures.filter(l=>l[0]!=='circle'||l[2]):lures;
+        const [sh,c,o]=pick(ok);return{html:shapeHtml(sh,c,!!o),target};
       }
       if(target)return{html:shapeHtml('square','orange'),target};
-      const [sh,c,o]=pick([['square','red'],['circle','orange'],['triangle','orange'],['square','orange','outline'],['square','blue']]);
+      const [sh,c,o]=pick([['circle','orange'],['triangle','orange'],['square','orange','outline'],...(S.settings.cb?[]:[['square','red'],['square','blue']])]);
       return{html:shapeHtml(sh,c,!!o),target};
     }
     function feedback(k,good){const el=P[k].el;el.classList.remove('good','bad');void el.offsetWidth;el.classList.add(good?'good':'bad');s.later(()=>el.classList.remove('good','bad'),300)}
@@ -1445,14 +1566,14 @@ register({id:'cift',name:'Çift Görev',cat:'dikkat',skill:'Bölünmüş dikkat'
       if(!s.alive)return;
       const p=P[k];
       if(s.practice&&p.n>=PRACTICE_N){p.pi.innerHTML='';p.done=true;if(P.L.done&&P.R.done)s.later(()=>s.end(),600);return}
-      const it=k==='L'?genL():genR();it.t0=performance.now();it.resolved=false;p.item=it;p.n++;
+      const it=k==='L'?genL():genR();it.t0=K.now();it.resolved=false;p.item=it;p.n++;
       p.pi.innerHTML=it.html;
       const w=s.practice?2000:win();
       it.timer=s.later(()=>resolve(k,false),w);
     }
     function resolve(k,tapped){
-      const p=P[k],it=p.item;if(!it||it.resolved)return;it.resolved=true;clearTimeout(it.timer);
-      const rt=performance.now()-it.t0;
+      const p=P[k],it=p.item;if(!it||it.resolved)return;it.resolved=true;s.cancel(it.timer);
+      const rt=K.now()-it.t0;
       if(it.target&&tapped){p.hit++;s.hit({rt});feedback(k,true);hitsSinceLv++;
         if(s.practice)s.hint(k==='L'?'Doğru: tek sayıyı yakaladın.':'Doğru: mavi daireyi yakaladın.');}
       else if(it.target&&!tapped){p.miss++;s.miss();feedback(k,false);s.hint(k==='L'?'Soldaki hedefi kaçırdın.':'Sağdaki hedefi kaçırdın.')}
@@ -1479,10 +1600,15 @@ register({id:'cift',name:'Çift Görev',cat:'dikkat',skill:'Bölünmüş dikkat'
       /* 4. seviyeden sonra kurallar zaman zaman değişir */
       s.every(()=>{
         if(s.level<4)return;
+        const oldL=leftRule;
         if(Math.random()<.5){leftRule=leftRule==='odd'?'even':'odd'}
         else if(s.level>=5){rightRule=rightRule==='bluecircle'?'orangesquare':'bluecircle'}
         else leftRule=leftRule==='odd'?'even':'odd';
-        setHeads(true);s.hint('Kural değişti, panel başlıklarını kontrol et.',true);
+        setHeads(true);
+        /* ekrandaki nesne eski kurala göre üretilmişti: puanlamadan kaldır */
+        const k=oldL!==leftRule?'L':'R',it=P[k].item;
+        if(it){s.cancel(it.timer);P[k].item=null;P[k].n--;P[k].pi.innerHTML='';s.later(()=>spawn(k),700)}
+        s.hint('Kural değişti, panel başlıklarını kontrol et.',true);
       },15000);
     }else{s.progress(1);s.barEl.style.opacity='.25';s.hint('Deneme turu: nesneler daha uzun kalır.')}
     s.later(()=>spawn('L'),500);s.later(()=>spawn('R'),900);
@@ -1550,8 +1676,8 @@ register({id:'kalabalik',name:'Kalabalıkta Hedef',cat:'gorsel',skill:'Görsel d
           <span style="width:${sz}px;height:${sz}px;display:block">${sym(isT?v.t:v.d)}</span></button>`;
       }).join('');
       s.hint(`Bul: <span class="target-sample">${sym(v.t)}</span> ${v.name}`);
-      const t0=performance.now();let wrongHere=0,over=false;
-      s.loop(()=>{if(over)return false;const f=1-(performance.now()-t0)/limit;s.progress(f);if(f<=0){over=true;timeout()}});
+      const t0=K.now();let wrongHere=0,over=false;
+      s.loop(()=>{if(over)return false;const f=1-(K.now()-t0)/limit;s.progress(f);if(f<=0){over=true;timeout()}});
       function timeout(){
         s.extra.timeouts++;s.miss();clean=0;
         field.querySelector('[data-t="1"]').classList.add('reveal');
@@ -1561,14 +1687,14 @@ register({id:'kalabalik',name:'Kalabalıkta Hedef',cat:'gorsel',skill:'Görsel d
       field.onclick=e=>{
         const b=e.target.closest('.fi');if(!b||over)return;
         if(b.dataset.t==='1'){
-          over=true;const rt=performance.now()-t0;finds.push(rt);s.extra.found++;
+          over=true;const rt=K.now()-t0;finds.push(rt);s.extra.found++;
           s.hit({rt});b.classList.add('ok');
           s.hint(`Buldun: ${Core.fmtSec(rt)}.`,true);
           if(!wrongHere&&rt<limit*.5){clean++;if(clean>=2){clean=0;s.setLevel(s.level+1)}}else clean=0;
           next();
         }else if(!b.classList.contains('x')){
           wrongHere++;s.extra.wrong++;s.miss();b.classList.add('x');
-          if(wrongHere>=3){clean=0;s.setLevel(s.level-1)}
+          if(wrongHere===3){clean=0;s.setLevel(s.level-1)}
         }
       };
     }
@@ -1682,14 +1808,14 @@ register({id:'harita',name:'Hafıza Haritası',cat:'uzamsal',skill:'Uzamsal haf�
       /* 2) gizle ve kullanıcıdan iste */
       let k=1,wrong=0,t0=0,lastT=0,limitMs=lv>=4&&!s.practice?(12000+routeLen*2200):0;
       s.later(()=>{
-        clearMarks();rt.textContent='';badge(route[0],1);phase='input';t0=lastT=performance.now();
+        clearMarks();rt.textContent='';badge(route[0],1);phase='input';t0=lastT=K.now();
         s.hint(`Evden başla: ${routeLen-1} durağı sırayla seç.`);
-        if(limitMs)s.loop(()=>{if(phase!=='input')return false;const f=1-(performance.now()-t0)/limitMs;s.progress(f);if(f<=0){fail('Süre doldu.');return false}});
+        if(limitMs)s.loop(()=>{if(phase!=='input')return false;const f=1-(K.now()-t0)/limitMs;s.progress(f);if(f<=0){s.miss();fail('Süre doldu.');return false}});
       },400+routeLen*step+hold);
       function choose(i){
         if(phase!=='input')return;
         if(route.indexOf(i)>-1&&route.indexOf(i)<k)return;
-        const now=performance.now();
+        const now=K.now();
         if(i===route[k]){
           s.hit({rt:now-lastT});lastT=now;rg.insertAdjacentHTML('beforeend',seg(route[k-1],i));badge(i,k+1);k++;
           if(k===routeLen){
@@ -1766,7 +1892,7 @@ register({id:'tetris',name:'Zihinsel Tetris',cat:'uzamsal',skill:'Zihinsel dönd
       const lv=s.level,n=lv<=3?4:lv<=6?5:6,nOpt=Math.min(6,4+Math.floor((lv-1)/3)),study=s.practice?5000:Math.max(1500,4500-(lv-1)*350);
       const base=chiralPoly(n),R=rots(base),Rk=new Set(R.map(key));
       const M=rots(mir(base)),Mk=new Set(M.map(key));
-      const correct=R[lv>=2?1+rnd(3):rnd(4)];
+      const turned=R.filter(c=>key(c)!==key(base));const correct=lv>=2&&turned.length?turned[rnd(turned.length)]:R[rnd(4)];
       const opts=[{c:correct,kind:'ok'}];const seen=new Set([key(correct)]);
       const nm=nOpt>=5?2:1;
       for(const m of shuffle(M.slice())){if(opts.length>nm)break;if(!seen.has(key(m))){seen.add(key(m));opts.push({c:m,kind:'mirror'})}}
@@ -1781,9 +1907,9 @@ register({id:'tetris',name:'Zihinsel Tetris',cat:'uzamsal',skill:'Zihinsel dönd
       s.later(()=>{
         s.stage.innerHTML=`<div class="tgrid" style="grid-template-columns:repeat(${nOpt>4?3:2},1fr)">${opts.map((o,i)=>`<button class="topt" data-i="${i}" aria-label="Seçenek ${i+1}">${draw(o.c,'var(--ink)')}</button>`).join('')}</div>`;
         s.hint('Aynı şeklin döndürülmüş hali hangisi?');
-        const t0=performance.now();let done=false;
+        const t0=K.now();let done=false;
         const pickOpt=i=>{
-          if(done)return;done=true;const o=opts[i],btns=$$('.topt',s.stage),rt=performance.now()-t0;
+          if(done)return;done=true;const o=opts[i],btns=$$('.topt',s.stage),rt=K.now()-t0;
           const ci=opts.findIndex(x=>x.kind==='ok');btns[ci].classList.add('ok');
           if(o.kind==='ok'){s.hit({rt});s.extra.right++;rightRun++;wrongRun=0;s.hint(s.practice?'Doğru: bu, şeklin döndürülmüş hali.':'Doğru!',true);if(rightRun>=3){rightRun=0;s.setLevel(s.level+1)}}
           else{s.miss();btns[i].classList.add('no');rightRun=0;wrongRun++;
@@ -1925,9 +2051,9 @@ register({id:'hatira',name:'Sahte Hatıra',cat:'hafiza',skill:'Çalışma belle�
       s.stage.innerHTML=`<div class="story">${st.text}</div>`;
       s.opts.innerHTML=`<button class="opt" id="rd">Okudum, sorulara geç<kbd>Enter</kbd></button>`;
       s.hint(`Hikâye ${si+1}/${STORIES}. Dikkatle oku; ${Math.round(readMs/1000)} saniye sonra kaybolacak.`,true);
-      const t0=performance.now();let gone=false;
-      s.loop(()=>{if(gone)return false;const f=1-(performance.now()-t0)/readMs;s.progress(f);if(f<=0){toQs();return false}});
-      function toQs(){if(gone)return;gone=true;reads.push(performance.now()-t0);ask(st,0,{right:0})}
+      const t0=K.now();let gone=false;
+      s.loop(()=>{if(gone)return false;const f=1-(K.now()-t0)/readMs;s.progress(f);if(f<=0){toQs();return false}});
+      function toQs(){if(gone)return;gone=true;reads.push(K.now()-t0);ask(st,0,{right:0})}
       s.opts.querySelector('#rd').onclick=toQs;
       s.key(e=>{if(e.key==='Enter'){e.preventDefault();toQs()}});
     }
@@ -1944,9 +2070,9 @@ register({id:'hatira',name:'Sahte Hatıra',cat:'hafiza',skill:'Çalışma belle�
       s.stage.innerHTML=`<p class="qtext">${q.q}</p>`;
       s.opts.innerHTML=q.opts.map((o,i)=>`<button class="opt" data-v="${o}">${o}<kbd>${i+1}</kbd></button>`).join('');
       s.hint(`Soru ${qi+1}/${st.qs.length}`);
-      const t0=performance.now();let done=false;
+      const t0=K.now();let done=false;
       const choose=v=>{
-        if(done)return;done=true;const rt=performance.now()-t0,right=v===q.ans;
+        if(done)return;done=true;const rt=K.now()-t0,right=v===q.ans;
         s.extra.total++;if(q.falseIf){s.extra.falseOpp++;if(v===q.falseIf)s.extra.falseMem++}
         if(right){s.hit({rt});s.extra.right++;acc.right++}else s.miss();
         $$('.opt',s.opts).forEach(b=>{if(b.dataset.v===q.ans)b.style.borderColor='var(--good)';if(b.dataset.v===v&&!right)b.style.borderColor='var(--bad)'});
@@ -2010,7 +2136,7 @@ register({id:'trafik',name:'Trafik Kontrol',cat:'dikkat',skill:'Karar verme ve d
     drawLights();
     function toggle(){
       if(!s.alive)return;
-      const next=green==='v'?'h':'v';const now=performance.now();
+      const next=green==='v'?'h':'v';const now=K.now();
       const waiting=cars.filter(c=>c.lane.axis===next&&c.waitStart);
       if(waiting.length){const rt=now-Math.min(...waiting.map(c=>c.waitStart));decs.push(rt);s.addRt(rt)}
       s.extra.decisions++;green=next;drawLights();
@@ -2041,7 +2167,7 @@ register({id:'trafik',name:'Trafik Kontrol',cat:'dikkat',skill:'Karar verme ve d
       hit.forEach(c=>{c.dead=true;c.el.classList.add('crash');const i=cars.indexOf(c);if(i>-1)cars.splice(i,1);s.later(()=>c.el.remove(),700)});
     }
     s.loop(dt=>{
-      const now=performance.now();
+      const now=K.now();
       for(const L of LANES)if(Math.random()<dt*rate()/4)spawn(L);
       for(const L of LANES){
         const lc=cars.filter(c=>c.lane===L).sort((a,b)=>b.s-a.s);
@@ -2133,8 +2259,8 @@ register({id:'degisen',name:'Değişeni Bul',cat:'hafiza',skill:'Görsel hafıza
           render(after,true);s.stage.classList.add('nofx');
           s.hint(k>1?`${k} nesne değişti. Hepsini bul.`:'Hangi nesne değişti?');
           s.extra.total+=k;
-          const t0=performance.now(),limit=s.practice?30000:Math.max(8000,15000-lv*600);let got=0,over=false;
-          s.loop(()=>{if(over)return false;const f=1-(performance.now()-t0)/limit;s.progress(f);if(f<=0){over=true;
+          const t0=K.now(),limit=s.practice?30000:Math.max(8000,15000-lv*600);let got=0,over=false;
+          s.loop(()=>{if(over)return false;const f=1-(K.now()-t0)/limit;s.progress(f);if(f<=0){over=true;
             changed.forEach(i=>{const b=field.querySelector(`[data-i="${i}"]`);if(b&&!b.classList.contains('ok'))b.classList.add('reveal')});
             s.miss();s.hint('Süre doldu. Değişen nesne kesik çizgiyle gösteriliyor.',true);s.setLevel(s.level-1);next();return false}});
           let wrongHere=0;
@@ -2142,9 +2268,9 @@ register({id:'degisen',name:'Değişeni Bul',cat:'hafiza',skill:'Görsel hafıza
             const b=e.target.closest('.fi');if(!b||over)return;const i=+b.dataset.i;
             if(b.classList.contains('ok')||b.classList.contains('x'))return;
             if(changed.has(i)){
-              const rt=performance.now()-t0;finds.push(rt);got++;s.extra.found++;s.hit({rt});b.classList.add('ok');
+              const rt=K.now()-t0;finds.push(rt);got++;s.extra.found++;s.hit({rt});b.classList.add('ok');
               if(got===k){over=true;s.hint(`Buldun: ${descr.map(d=>TYPES_TR[d]).join(' ve ')} değişmişti.`,true);if(!wrongHere)s.setLevel(s.level+1);next()}
-            }else{wrongHere++;s.extra.wrong++;s.miss();b.classList.add('x');if(wrongHere>=3){s.setLevel(s.level-1)}}
+            }else{wrongHere++;s.extra.wrong++;s.miss();b.classList.add('x');if(wrongHere===3){s.setLevel(s.level-1)}}
           };
         },900);
       },showMs);
@@ -2234,10 +2360,10 @@ register({id:'sudoku',name:'Sudoku',cat:'problem',skill:'Mantıksal akıl yürü
       function select(i){sel=i;paint()}
       const firstEmpty=()=>cur.findIndex(v=>!v);
       select(firstEmpty());
-      let lastT=performance.now();const t0=lastT;
+      let lastT=K.now();const t0=lastT;
       function input(v){
         if(sel<0||given[sel]||cur[sel])return;
-        const now=performance.now();
+        const now=K.now();
         if(v===sol[sel]){
           cur[sel]=v;cells[sel].textContent=v;s.hit({rt:now-lastT});lastT=now;
           if(cur.every(x=>x)){finish(now-t0);return}
@@ -2264,7 +2390,7 @@ register({id:'sudoku',name:'Sudoku',cat:'problem',skill:'Mantıksal akıl yürü
         const v=+e.key;if(v>=1&&v<=n){e.preventDefault();input(v);return}
         const mv={ArrowLeft:-1,ArrowRight:1,ArrowUp:-n,ArrowDown:n}[e.key];
         if(mv!=null){e.preventDefault();let i=sel<0?0:sel+mv;if(i<0||i>=n*n)return;if((mv===1&&i%n===0)||(mv===-1&&sel%n===0))return;select(i)}
-      });
+      },true);
       if(!s.practice)s.hint(`${n}×${n} bulmaca. ${done+1}/${total}`);else s.hint('Deneme: işaretli kareye hangi rakam gelir? Satırda ve kutuda eksik olanı bul.');
     }
     start();
@@ -2377,7 +2503,7 @@ register({id:'bulmaca',name:'Kelime Bulmacası',cat:'problem',skill:'Sözel akı
     s.opts.innerHTML=`<p class="curclue"></p><div class="kbd">${LETTERS.map(l=>`<button data-l="${l}">${l}</button>`).join('')}<button data-l="⌫" aria-label="Sil">⌫</button></div>
       <div class="row" style="justify-content:center;margin-top:8px"><button class="link" id="hintb">Harf aç</button></div>`;
     const cluesEl=$$('.clues button',s.stage),cc=s.opts.querySelector('.curclue');
-    let wsel=0,ksel=null;const wStart={};const t0=performance.now();
+    let wsel=0,ksel=null;const wStart={};const t0=K.now();
     const cellsOf=wi=>{const w=words[wi];return w.w.map((_,i)=>K_(w.x+(w.d?0:i),w.y+(w.d?i:0)))};
     const solved=new Set();
     function paint(){
@@ -2388,7 +2514,7 @@ register({id:'bulmaca',name:'Kelime Bulmacası',cat:'problem',skill:'Sözel akı
     }
     function selectWord(wi,k){
       wsel=wi;const cs=cellsOf(wi);ksel=k||cs.find(x=>!cell[x].val&&!cell[x].locked)||cs[0];
-      if(wStart[wi]==null)wStart[wi]=performance.now();paint();
+      if(wStart[wi]==null)wStart[wi]=K.now();paint();
     }
     function nextOpenWord(){for(let j=1;j<=words.length;j++){const i=(wsel+j)%words.length;if(!solved.has(i))return i}return-1}
     function tapCell(k){
@@ -2401,11 +2527,11 @@ register({id:'bulmaca',name:'Kelime Bulmacası',cat:'problem',skill:'Sözel akı
       const ok=cs.every(k=>cell[k].val===cell[k].sol);
       if(ok){
         solved.add(wi);s.extra.solved++;cs.forEach(k=>{cell[k].locked=true;cell[k].el.classList.add('ok')});
-        s.hit({rt:performance.now()-(wStart[wi]||t0),points:10+words[wi].w.length*3+2*(lv-1)});
+        s.hit({rt:K.now()-(wStart[wi]||t0),points:10+words[wi].w.length*3+2*(lv-1)});
         if(solved.size===words.length){finish();return true}
       }else{
         s.extra.wrongTries++;s.miss();
-        cs.forEach(k=>{const c=cell[k];if(!c.locked&&c.val!==c.sol){c.el.classList.remove('bad');void c.el.offsetWidth;c.el.classList.add('bad');const kk=k;s.later(()=>{cell[kk].val='';cell[kk].el.classList.remove('bad');paint()},550)}});
+        cs.forEach(k=>{const c=cell[k];if(!c.locked&&c.val!==c.sol){c.el.classList.remove('bad');void c.el.offsetWidth;c.el.classList.add('bad');const kk=k;s.later(()=>{if(!cell[kk].locked&&cell[kk].val!==cell[kk].sol)cell[kk].val='';cell[kk].el.classList.remove('bad');paint()},550)}});
         s.hint('Bu kelimede yanlış harf var; hatalı harfler siliniyor.',true);
       }
       return ok;
@@ -2431,7 +2557,7 @@ register({id:'bulmaca',name:'Kelime Bulmacası',cat:'problem',skill:'Sözel akı
       if(nx)ksel=nx;paint();
     }
     function finish(){
-      s.extra.time=performance.now()-t0;paint();
+      s.extra.time=K.now()-t0;paint();
       s.hint(s.extra.hints?`Bulmaca tamam (${s.extra.hints} harf açıldı).`:'Bulmaca tamam!',true);
       s.bonus(s.extra.wrongTries===0&&s.extra.hints===0?30*lv:0);
       s.later(()=>s.end(),1500);
@@ -2447,7 +2573,7 @@ register({id:'bulmaca',name:'Kelime Bulmacası',cat:'problem',skill:'Sözel akı
       if(e.key==='Backspace'){e.preventDefault();type('⌫');return}
       if(e.key==='Tab'){e.preventDefault();const n=nextOpenWord();if(n>=0)selectWord(n);return}
       if(e.key.length===1){const L=e.key.toLocaleUpperCase('tr-TR');if(LETTERS.includes(L)){e.preventDefault();type(L)}}
-    });
+    },true);
     s.progress(1);s.barEl.style.opacity='.25';
     selectWord(words.findIndex(w=>w.num===1));
     s.hint(s.practice?'Deneme: üç kısa kelime. Bir ipucuna dokunarak başla.':`${words.length} kelime. Kolay gelsin!`);
@@ -2491,7 +2617,7 @@ register({id:'labirent',name:'Labirent',cat:'uzamsal',skill:'Uzamsal planlama',g
       <button class="opt" data-d="3" aria-label="Sola">←</button><button class="opt" data-d="2" aria-label="Aşağı">↓</button><button class="opt" data-d="1" aria-label="Sağa">→</button></div>`;
     let api=null;
     s.opts.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>api&&api.run(+b.dataset.d));
-    s.key(e=>{const m={ArrowUp:0,w:0,W:0,ArrowRight:1,d:1,D:1,ArrowDown:2,s:2,S:2,ArrowLeft:3,a:3,A:3}[e.key];if(m!=null&&api){e.preventDefault();api.run(m)}});
+    s.key(e=>{const m={ArrowUp:0,w:0,W:0,ArrowRight:1,d:1,D:1,ArrowDown:2,s:2,S:2,ArrowLeft:3,a:3,A:3}[e.key];if(m!=null&&api){e.preventDefault();api.run(m)}},true);
     function start(){
       const N=s.practice?5:SIZE[s.level-1];const open=gen(N),best=shortest(open,N),onPath=new Set(best);
       s.stage.__test={N,best};
@@ -2507,7 +2633,7 @@ register({id:'labirent',name:'Labirent',cat:'uzamsal',skill:'Uzamsal planlama',g
         <path class="w" stroke-width="${sw}" d="${d}"/>
         <circle class="me" r=".3" cx="0" cy="0" style="transform:translate(.5px,.5px)"/></svg>`;
       const svgEl=s.stage.querySelector('svg'),me=svgEl.querySelector('.me'),trail=svgEl.querySelector('.trail');
-      let pos=0,steps=0,dead=0,busy=false;const pts=['.5,.5'];const t0=performance.now();let finished=false;
+      let pos=0,steps=0,dead=0,busy=false;const pts=['.5,.5'];const t0=K.now();let finished=false;
       s.progress(1-done/total);
       const nbOf=(c,di)=>{const x=c%N,y=(c/N)|0,D=DIRS[di];if(!(open[c]&D.b))return-1;return(y+D.dy)*N+x+D.dx};
       const degree=c=>DIRS.reduce((a,D)=>a+((open[c]&D.b)?1:0),0);
@@ -2520,7 +2646,7 @@ register({id:'labirent',name:'Labirent',cat:'uzamsal',skill:'Uzamsal planlama',g
         if(pos===N*N-1)finish();
       }
       function finish(){
-        finished=true;done++;const ms=performance.now()-t0,opt=best.length-1,eff=Math.min(1,opt/steps);
+        finished=true;done++;const ms=K.now()-t0,opt=best.length-1,eff=Math.min(1,opt/steps);
         times.push(ms);effs.push(eff);s.extra.extraSteps+=Math.max(0,steps-opt);
         s.hit({rt:ms,points:50+20*s.level+Math.round(eff*50)});
         s.hint(eff>=.95?'Neredeyse en kısa yoldan çıktın!':`Çıktın! En kısa yol ${opt} adım, sen ${steps} adım attın.`,true);
@@ -2630,20 +2756,24 @@ register({id:'sira',name:'Sıra Hafızası',cat:'hafiza',skill:'Sıralı hafıza
   run(s){
     s.opts.remove();
     const ROUNDS=s.practice?1:8;let round=0;Object.assign(s.extra,{maxLen:0,ok:0,rounds:ROUNDS});
-    const k=s.level>=5?6:4,cols=k===6?3:2;
+    let k=0,pads=[],phase='wait',seq=[],pos=0,lastT=0;
+    function build(){
+    k=s.level>=5?6:4;const cols=k===6?3:2;
     s.stage.innerHTML=`<div class="simon" style="grid-template-columns:repeat(${cols},1fr)">${PADS.slice(0,k).map((p,i)=>`<button class="pad" data-i="${i}" style="background:${p[0]}" aria-label="Düğme ${i+1}" disabled>${svg(p[1],'#fff')}<b>${i+1}</b></button>`).join('')}</div>`;
-    const pads=$$('.pad',s.stage);let phase='wait',seq=[],pos=0,lastT=0;
-    const flash=(i,ms)=>{pads[i].classList.add('on');s.later(()=>pads[i].classList.remove('on'),ms)};
+    pads=$$('.pad',s.stage);pads.forEach(p=>p.onclick=()=>press(+p.dataset.i));
+    }
+    const flash=(i,ms)=>{const p=pads[i];p.classList.add('on');s.later(()=>p.classList.remove('on'),ms)};
     function startRound(){
+      if(k!==(s.level>=5?6:4))build(); /* düğme sayısı oyun içinde de seviyeyi izler */
       const len=s.practice?2:s.level+1;seq=Array.from({length:len},()=>rnd(k));
       phase='show';pos=0;pads.forEach(p=>p.disabled=true);s.progress(1-round/ROUNDS);
       s.hint(`İzle: ${len} adım.`,true);
       const on=Math.max(300,560-s.level*25),gap=180;
       seq.forEach((i,j)=>s.later(()=>flash(i,on),500+j*(on+gap)));
-      s.later(()=>{phase='input';pads.forEach(p=>p.disabled=false);lastT=performance.now();s.hint('Şimdi aynı sırayla bas.')},500+len*(on+gap));
+      s.later(()=>{phase='input';pads.forEach(p=>p.disabled=false);lastT=K.now();s.hint('Şimdi aynı sırayla bas.')},500+len*(on+gap));
     }
     function press(i){
-      if(phase!=='input')return;flash(i,180);const now=performance.now();
+      if(phase!=='input')return;flash(i,180);const now=K.now();
       if(i===seq[pos]){
         s.hit({rt:now-lastT,sound:false});lastT=now;pos++;
         if(pos===seq.length){phase='done';s.extra.ok++;s.extra.maxLen=Math.max(s.extra.maxLen,seq.length);K.beep(true);
@@ -2654,7 +2784,6 @@ register({id:'sira',name:'Sıra Hafızası',cat:'hafiza',skill:'Sıralı hafıza
       }
     }
     function end(){round++;pads.forEach(p=>p.disabled=true);s.later(()=>{if(round>=ROUNDS){s.progress(0);s.end()}else startRound()},s.practice?1800:1300)}
-    pads.forEach(p=>p.onclick=()=>press(+p.dataset.i));
     s.key(e=>{const i=+e.key-1;if(i>=0&&i<k){e.preventDefault();press(i)}});
     startRound();
   }});
@@ -2682,7 +2811,7 @@ register({id:'rakam',name:'Rakam Dizisi',cat:'hafiza',skill:'Kısa süreli belle
       s.later(()=>input(seq,c),400+c.len*(on+gap));
     }
     function input(seq,c){
-      let typed=[];const t0=performance.now();
+      let typed=[];const t0=K.now();
       const want=c.rev?seq.slice().reverse():seq;
       const draw=()=>{s.stage.innerHTML=`<div class="slots">${want.map((_,i)=>`<i class="${typed[i]!=null?'f':''}">${typed[i]??''}</i>`).join('')}</div>`};
       draw();s.hint(c.rev?'Tersten yaz: son rakamdan başla.':'Aynı sırayla yaz.',true);
@@ -2693,10 +2822,10 @@ register({id:'rakam',name:'Rakam Dizisi',cat:'hafiza',skill:'Kısa süreli belle
         if(done)return;
         if(d==='del'){typed.pop();draw();return}
         if(d==='ok'){if(typed.length<want.length)return;check();return}
-        if(typed.length<want.length){typed.push(+d);draw();if(typed.length===want.length)s.later(()=>{if(!done)check()},250)}
+        if(typed.length<want.length){typed.push(+d);draw();if(typed.length===want.length)s.later(()=>{if(!done&&typed.length===want.length)check()},250)}
       };
       function check(){
-        done=true;const ok=typed.every((v,i)=>v===want[i]);const rt=performance.now()-t0;
+        done=true;const ok=typed.every((v,i)=>v===want[i]);const rt=K.now()-t0;
         if(ok){s.hit({rt,points:10*want.length});s.extra.ok++;s.extra.maxLen=Math.max(s.extra.maxLen,want.length);s.hint('Doğru!',true);s.setLevel(s.level+1)}
         else{s.miss();s.hint(`Doğrusu: ${want.join(' ')}`,true);s.setLevel(s.level-1)}
         round++;s.later(()=>{if(round>=ROUNDS){s.progress(0);s.end()}else startRound()},ok?1000:2200);
@@ -2723,15 +2852,15 @@ register({id:'kartlar',name:'Kart Eşleştir',cat:'hafiza',skill:'Görsel-uzamsa
     const deck=shuffle(shuffle(EMO.slice()).slice(0,pairs).flatMap(e=>[e,e]));
     Object.assign(s.extra,{moves:0,memErr:0,pairs});
     s.stage.innerHTML=`<div class="mem" style="grid-template-columns:repeat(${cols},1fr);width:min(94vw,${cols*84}px)">${deck.map((_,i)=>`<button class="mc" data-i="${i}" aria-label="Kapalı kart"></button>`).join('')}</div>`;
-    const cards=$$('.mc',s.stage),seen=new Set(),done=new Set();let first=null,lock=false,t0=performance.now();
+    const cards=$$('.mc',s.stage),seen=new Set(),done=new Set();let first=null,lock=false,t0=K.now();
     s.progress(1);s.hint(`${pairs} çift. Bir kart çevir.`);
     function flip(i){
       if(lock||done.has(i)||i===first)return;
       cards[i].classList.add('up');cards[i].textContent=deck[i];cards[i].setAttribute('aria-label',deck[i]);
-      if(first==null){first=i;t0=performance.now();return}
+      if(first==null){first=i;t0=K.now();return}
       const a=first,b=i;first=null;s.extra.moves++;
       if(deck[a]===deck[b]){
-        done.add(a);done.add(b);cards[a].classList.add('done');cards[b].classList.add('done');s.hit({rt:performance.now()-t0});
+        done.add(a);done.add(b);cards[a].classList.add('done');cards[b].classList.add('done');s.hit({rt:K.now()-t0});
         s.progress(1-done.size/deck.length);
         if(done.size===deck.length){s.hint(`Bitti! ${s.extra.moves} hamle.`,true);s.bonus(Math.max(0,(pairs*3-s.extra.moves)*5));s.later(()=>s.end(),1200)}
       }else{
@@ -2797,7 +2926,7 @@ register({id:'kostebek',name:'Köstebek Avı',cat:'dikkat',skill:'Tepki hızı v
         const free=holes.map((_,i)=>i).filter(i=>!act.has(i));const i=free[rnd(free.length)];
         const decoy=Math.random()<decoyP();shown++;
         holes[i].innerHTML=`<span>${decoy?'🦔':'🐹'}</span>`;
-        const it={decoy,t0:performance.now()};act.set(i,it);
+        const it={decoy,t0:K.now()};act.set(i,it);
         it.tm=s.later(()=>{if(act.get(i)!==it)return;act.delete(i);holes[i].innerHTML='';if(!decoy){s.extra.missed++;s.miss({sound:false});fb(i,'bad')}},win());
       }
       s.later(spawn,s.practice?900:Math.max(280,700-s.level*50)+rnd(300));
@@ -2806,9 +2935,9 @@ register({id:'kostebek',name:'Köstebek Avı',cat:'dikkat',skill:'Tepki hızı v
     holes.forEach((h,i)=>h.addEventListener('pointerdown',e=>{e.preventDefault();tap(i)}));
     holes.forEach((h,i)=>h.addEventListener('click',e=>{if(e.detail===0)tap(i)}));
     function tap(i){
-      const it=act.get(i);if(!it)return;act.delete(i);clearTimeout(it.tm);holes[i].innerHTML='';
+      const it=act.get(i);if(!it)return;act.delete(i);s.cancel(it.tm);holes[i].innerHTML='';
       if(it.decoy){s.extra.bad++;s.miss();fb(i,'bad');s.hint('Kirpiye dokunma!',true)}
-      else{s.extra.caught++;s.hit({rt:performance.now()-it.t0});fb(i,'good');if(s.extra.caught%8===0)s.setLevel(s.level+1)}
+      else{s.extra.caught++;s.hit({rt:K.now()-it.t0});fb(i,'good');if(s.extra.caught%8===0)s.setLevel(s.level+1)}
     }
     if(!s.practice)s.timer(45000);else{s.progress(1);s.hint('Deneme: 8 hayvan çıkacak.')}
     s.later(spawn,500);
@@ -2828,11 +2957,11 @@ register({id:'schulte',name:'Sayı Avı',cat:'dikkat',skill:'Görsel tarama',gly
     const T=s.practice?1:2;let t=0;const times=[];Object.assign(s.extra,{wrong:0,size:''});
     function start(){
       const lv=s.practice?1:s.level,g=lv===1?3:lv===2?4:5,N=g*g,varied=lv>=5,reshuf=lv>=7;
-      s.extra.size=`${g}×${g}`;let nums=shuffle([...Array(N).keys()].map(x=>x+1)),next=1;const t0=performance.now();let last=t0;
+      s.extra.size=`${g}×${g}`;let nums=shuffle([...Array(N).keys()].map(x=>x+1)),next=1;const t0=K.now();let last=t0;
       const draw=()=>{s.stage.innerHTML=`<div class="schulte" style="grid-template-columns:repeat(${g},1fr)">${nums.map(v=>`<button class="sq${v<next?' done':''}" data-v="${v}" style="${varied?`font-size:${(.7+Math.random()*.7).toFixed(2)}em`:''}">${v}</button>`).join('')}</div>`;
         $$('.sq',s.stage).forEach(b=>b.onclick=()=>tap(+b.dataset.v,b))};
       function tap(v,b){
-        if(v<next)return;const now=performance.now();
+        if(v<next)return;const now=K.now();
         if(v===next){next++;s.hit({rt:now-last,sound:false});last=now;b.classList.add('done');s.hint(`Sıradaki: ${next<=N?next:'—'}`);s.progress(1-(next-1)/N);
           if(next>N){times.push(now-t0);t++;K.beep(true);s.hint(`Tablo bitti: ${Core.fmtSec(now-t0)}`,true);
             if(s.mistakes<=2&&!s.practice)s.setLevel(s.level+1);
@@ -2919,10 +3048,10 @@ register({id:'paraustu',name:'Para Üstü',cat:'problem',skill:'Günlük matemat
     const R=s.practice?2:10;Object.assign(s.extra,{right:0,rounds:R});let rr=0;
     quiz(s,{rounds:R,practiceN:2,okWait:600,badWait:1700,showWrong:true,
       gen(){
-        const lv=s.level,n=lv<=2?1:lv<=4?2:3,kurus=lv>=4;
+        const lv=s.level,n=lv<=2?1:lv<=4?2:3,kurus=lv===4||lv===5; /* indirimli sorularda fiyatlar tam TL: sonuç kuruşu kuruşuna çıkar */
         const its=shuffle(ITEMS.slice()).slice(0,n).map(name=>({name,p:(lv===1?_r(1,18):_r(5,95))*100+(kurus?pick([0,25,50,75]):0)}));
         let sum=its.reduce((a,b)=>a+b.p,0),disc=0;
-        if(lv>=6){disc=pick([10,20,25]);sum=Math.round(sum*(100-disc)/100/25)*25}
+        if(lv>=6){disc=pick([10,20,25]);sum=sum/100*(100-disc)}
         const paid=NOTES.find(x=>x>sum)||Math.ceil(sum/10000)*10000+10000;const ch=paid-sum;
         const set=new Set([ch]);for(const d of shuffle([100,-100,500,-500,1000,-1000,50,-50,25,-25,200]))if(set.size<4&&ch+d>0)set.add(ch+d);
         const vals=shuffle([...set]);
@@ -2957,7 +3086,7 @@ register({id:'kesir',name:'Kesir Karşılaştır',cat:'problem',skill:'Oran ve b
           if(lv<=1){b=d=_r(3,8);a=_r(1,b-1);c=_r(1,d-1)}
           else if(lv===2){a=c=_r(1,3);b=_r(a+1,9);d=_r(a+1,9)}
           else{b=_r(2,lv>=5?12:9);d=_r(2,lv>=5?12:9);a=_r(1,b-1);c=_r(1,d-1);
-            if(eqOk&&Math.random()<.2){const g=gcd(a,b),m=_r(2,3);a=a/g;b=b/g;c=a*m;d=b*m}}
+            if(eqOk&&Math.random()<.2){const g=gcd(a,b),m=_r(2,3);if(b/g*m<=12){a=a/g;b=b/g;c=a*m;d=b*m}}}
           if(!eqOk&&a*d===c*b)continue;
           if(lv>=5&&a*d!==c*b&&Math.abs(a/b-c/d)>.2)continue;
           break;
@@ -2990,29 +3119,29 @@ register({id:'anagram',name:'Harf Karıştır',cat:'problem',skill:'Sözel akıc
   keys:'Klavyeden harf yazabilir, Backspace ile silebilirsin.',
   stats:e=>[['Bulunan kelime',e.found],['Geçilen kelime',e.skipped],['Yanlış deneme',e.wrong]],
   run(s){
-    Object.assign(s.extra,{found:0,skipped:0,wrong:0});const used=new Set();let lastT=performance.now(),cnt=0;
+    Object.assign(s.extra,{found:0,skipped:0,wrong:0});const used=new Set();let lastT=K.now(),cnt=0;
     function next(){
       if(s.practice&&cnt>=2){s.end();return}cnt++;
       const lv=s.level,[lo,hi]=lv<=1?[3,4]:lv===2?[4,5]:lv<=4?[5,6]:lv<=5?[6,7]:[7,10];
       let pool=W.filter(w=>{const n=Array.from(w[0]).length;return n>=lo&&n<=hi&&!used.has(w[0])});if(!pool.length){used.clear();pool=W.filter(w=>{const n=Array.from(w[0]).length;return n>=lo&&n<=hi})}
       const [word,clue]=pool[K.rnd(pool.length)];used.add(word);
       const letters=Array.from(word);let mix;do mix=shuffle(letters.map((c,i)=>({c,i})));while(mix.map(x=>x.c).join('')===word&&letters.length>1);
-      let ans=[];lastT=performance.now();
+      let ans=[],lock=false;lastT=K.now();
       const draw=(cls='')=>{
         s.stage.innerHTML=`<p class="clue">İpucu: ${clue}</p><div class="tiles ans ${cls}" aria-label="Cevap">${letters.map((_,k)=>ans[k]!=null?`<button class="tl" data-a="${k}">${mix[ans[k]].c}</button>`:'<span class="tl" style="border-style:dashed;opacity:.4"></span>').join('')}</div>
           <div class="tiles" style="margin-top:18px">${mix.map((m,k)=>`<button class="tl${ans.includes(k)?' used':''}" data-k="${k}">${m.c}</button>`).join('')}</div>`;
         $$('[data-k]',s.stage).forEach(b=>b.onclick=()=>add(+b.dataset.k));
-        $$('[data-a]',s.stage).forEach(b=>b.onclick=()=>{ans.splice(+b.dataset.a);draw()});
+        $$('[data-a]',s.stage).forEach(b=>b.onclick=()=>{if(lock)return;ans.splice(+b.dataset.a);draw()});
       };
-      function add(k){if(ans.includes(k)||ans.length>=letters.length)return;ans.push(k);draw();if(ans.length===letters.length)check()}
+      function add(k){if(lock||ans.includes(k)||ans.length>=letters.length)return;ans.push(k);draw();if(ans.length===letters.length)check()}
       function check(){
-        const got=ans.map(k=>mix[k].c).join('');
-        if(got===word){s.extra.found++;s.hit({rt:performance.now()-lastT,points:5+letters.length*4});draw('ok');s.hint(`${word}!`,true);if(s.extra.found%3===0)s.setLevel(s.level+1);s.later(next,700)}
-        else{s.extra.wrong++;s.miss();draw('bad');s.hint('Olmadı, tekrar dene.',true);s.later(()=>{ans=[];draw()},600)}
+        const got=ans.map(k=>mix[k].c).join('');lock=true;
+        if(got===word){s.extra.found++;s.hit({rt:K.now()-lastT,points:5+letters.length*4});draw('ok');s.hint(`${word}!`,true);if(s.extra.found%3===0)s.setLevel(s.level+1);s.later(next,700)}
+        else{s.extra.wrong++;s.miss();draw('bad');s.hint('Olmadı, tekrar dene.',true);s.later(()=>{lock=false;ans=[];draw()},600)}
       }
       s.opts.innerHTML=`<div class="row" style="justify-content:center"><button class="secondary" id="skip">Geç</button></div>`;
-      s.opts.querySelector('#skip').onclick=()=>{s.extra.skipped++;s.miss({sound:false});s.hint(`Kelime: ${word}`,true);s.later(next,900)};
-      s.key(e=>{if(e.key==='Backspace'){e.preventDefault();ans.pop();draw();return}
+      s.opts.querySelector('#skip').onclick=()=>{if(lock)return;lock=true;s.extra.skipped++;s.miss({sound:false});s.hint(`Kelime: ${word}`,true);s.later(next,900)};
+      s.key(e=>{if(e.key==='Backspace'){e.preventDefault();if(lock)return;ans.pop();draw();return}
         if(e.key.length===1){const L=e.key.toLocaleUpperCase('tr-TR');const k=mix.findIndex((m,j)=>m.c===L&&!ans.includes(j));if(k>=0){e.preventDefault();add(k)}}});
       draw();s.hint(s.practice?'Deneme: harflere sırayla dokun.':'');
     }
@@ -3035,18 +3164,19 @@ register({id:'kule',name:'Hanoi Kulesi',cat:'problem',skill:'Planlama',glyph:'to
   run(s){
     s.opts.remove();s.stage.classList.add('nofx');
     const n=s.practice?2:s.level<=2?3:s.level<=4?4:s.level<=6?5:6,opt=2**n-1;
-    const pegs=[[...Array(n).keys()].map(i=>n-i),[],[]];let sel=-1;const t0=performance.now();let lastT=t0;
+    const pegs=[[...Array(n).keys()].map(i=>n-i),[],[]];let sel=-1;const t0=K.now();let lastT=t0;
     Object.assign(s.extra,{n,moves:0,opt,illegal:0});
     const draw=()=>{
       s.stage.innerHTML=`<div class="hanoi">${pegs.map((p,i)=>`<button class="peg${sel===i?' sel':''}" data-p="${i}" aria-label="Çubuk ${i+1}, ${p.length} disk">${p.map(d=>`<span class="disk" style="width:${20+d*(70/n)}%;background:${COLS[(d-1)%6]}"></span>`).join('')}</button>`).join('')}</div>`;
       $$('.peg',s.stage).forEach(b=>b.onclick=()=>tap(+b.dataset.p));
     };
     function tap(i){
+      if(pegs[2].length===n)return;
       if(sel<0){if(!pegs[i].length)return;sel=i;draw();return}
       if(i===sel){sel=-1;draw();return}
       const d=pegs[sel][pegs[sel].length-1],top=pegs[i][pegs[i].length-1];
       if(top!=null&&top<d){s.extra.illegal++;s.miss();s.hint('Büyük disk küçüğün üstüne konamaz.',true);sel=-1;draw();const b=$$('.peg',s.stage)[i];b.classList.add('bad');return}
-      pegs[i].push(pegs[sel].pop());sel=-1;s.extra.moves++;const now=performance.now();s.addRt(now-lastT);lastT=now;
+      pegs[i].push(pegs[sel].pop());sel=-1;s.extra.moves++;const now=K.now();s.addRt(now-lastT);lastT=now;
       s.hint(`Hamle: ${s.extra.moves} (en az ${opt})`);s.progress(1-pegs[2].length/n);draw();
       if(pegs[2].length===n){
         const eff=opt/s.extra.moves;s.hit({points:Math.round(40*n*eff)+(s.extra.moves===opt?30:0)});
@@ -3115,7 +3245,9 @@ register({id:'anlamca',name:'Eş mi, Zıt mı?',cat:'problem',skill:'Sözel akı
         const pair=pick(bank),flip=rnd(2),w=pair[flip],ans=pair[1-flip];
         const lure=other.find(p=>p.includes(w)&&p.join()!==pair.join());
         const opts=new Set([ans]);if(lure&&lv>=3)opts.add(lure[0]===w?lure[1]:lure[0]);
-        while(opts.size<4){const p=pick([...ES,...ZIT]);const x=p[rnd(2)];if(x!==w)opts.add(x)}
+        while(opts.size<4){const p=pick([...ES,...ZIT]);const x=p[rnd(2)];
+          /* cevabın eş anlamlısı da doğru olurdu (yavaş → hızlı / süratli); seçeneklere girmesin */
+          if(x!==w&&!ES.some(e=>e.includes(x)&&e.includes(ans)))opts.add(x)}
         const vals=shuffle([...opts]);
         return{html:`<div class="cmd"><span class="tag" style="background:${mode==='E'?'var(--c-green)':'var(--c-red)'}">${mode==='E'?'EŞ ANLAMLISI':'ZIT ANLAMLISI'}</span><span class="bigch" style="font-size:2.6rem">${up(w)}</span></div>`,
           options:vals.map((v,i)=>({label:v,value:v,key:String(i+1),keyLabel:String(i+1)})),correct:ans,correctLabel:ans,mode,
@@ -3138,14 +3270,16 @@ register({id:'ton',name:'Farklı Ton',cat:'gorsel',skill:'Görsel ayırt etme',g
     'Doğru bildikçe ızgara büyür ve fark azalır. Yanlış kareye dokunmak hata sayılır.'],
   stats:e=>[['Bulunan kare',e.found],['Ayırt edilen en ince fark',e.minDiff!=null?'%'+e.minDiff:'—']],
   run(s){
-    s.opts.remove();s.stage.classList.add('nofx');Object.assign(s.extra,{found:0,minDiff:null});let lastT=performance.now(),cnt=0;
+    s.opts.remove();s.stage.classList.add('nofx');Object.assign(s.extra,{found:0,minDiff:null});let lastT=K.now(),cnt=0;
     function round(){
       if(s.practice&&cnt>=3){s.end();return}cnt++;
       const lv=s.level,g=Math.min(8,lv+1),diff=Math.max(3,26-lv*2.4-(s.extra.found%4)),h=rnd(360),sat=45+rnd(25),l=45+rnd(15);
       const odd=rnd(g*g),dl=Math.random()<.5?diff:-diff;
       s.stage.innerHTML=`<div class="toneg" style="grid-template-columns:repeat(${g},1fr)">${Array.from({length:g*g},(_,i)=>`<button class="tc" data-i="${i}" aria-label="Kare ${i+1}" style="background:hsl(${h} ${sat}% ${i===odd?l+dl:l}%)"></button>`).join('')}</div>`;
+      let lock=false;
       $$('.tc',s.stage).forEach(b=>b.onclick=()=>{
-        if(+b.dataset.i===odd){const now=performance.now();s.extra.found++;s.extra.minDiff=s.extra.minDiff==null?Math.round(diff):Math.min(s.extra.minDiff,Math.round(diff));
+        if(lock)return;lock=true;
+        if(+b.dataset.i===odd){const now=K.now();s.extra.found++;s.extra.minDiff=s.extra.minDiff==null?Math.round(diff):Math.min(s.extra.minDiff,Math.round(diff));
           s.hit({rt:now-lastT});lastT=now;if(s.extra.found%4===0)s.setLevel(s.level+1);round()}
         else{s.miss();b.style.outline='3px solid var(--bad)';const o=$$('.tc',s.stage)[odd];o.style.outline='3px dashed var(--good)';s.hint('Farklı olan kesik çizgiyle gösterildi.',true);s.later(round,800)}
       });
@@ -3225,7 +3359,7 @@ register({id:'saat',name:'Saat Okuma',cat:'uzamsal',skill:'Uzamsal yorumlama',gl
 /* --- Pusula --- */
 (function(){
 const {register,rnd,pick,quiz}=K;
-const DIR=[{n:'Kuzey',a:'↑',k:'ArrowUp'},{n:'Doğu',a:'→',k:'ArrowRight'},{n:'Güney',a:'↓',k:'ArrowDown'},{n:'Batı',a:'←',k:'ArrowLeft'}];
+const DIR=[{n:'Kuzey',e:'e',a:'↑',k:'ArrowUp'},{n:'Doğu',e:'ya',a:'→',k:'ArrowRight'},{n:'Güney',e:'e',a:'↓',k:'ArrowDown'},{n:'Batı',e:'ya',a:'←',k:'ArrowLeft'}];
 const TURN=[{t:'Sağa dön',d:1},{t:'Sola dön',d:-1},{t:'Geriye dön',d:2},{t:'İki kez sağa dön',d:2},{t:'Üç kez sola dön',d:1}];
 register({id:'pusula',name:'Pusula',cat:'uzamsal',skill:'Yön takibi',glyph:'compass',len:'yaklaşık 2 dakika, 10 soru',maxLevel:7,
   desc:'Dönüş komutlarını zihninde takip et ve sonunda hangi yöne baktığını bul.',
@@ -3242,7 +3376,7 @@ register({id:'pusula',name:'Pusula',cat:'uzamsal',skill:'Yön takibi',glyph:'com
         const steps=Array.from({length:n},()=>pick(pool));steps.forEach(t=>d=(d+t.d+4)%4);
         const hide=lv>=3&&!s.practice,gap=Math.max(.7,1.3-lv*.08);
         s.extra.maxSteps=Math.max(s.extra.maxSteps,n);
-        const html=`<p class="qtext">${DIR[start].a} ${DIR[start].n}’e bakıyorsun.</p>
+        const html=`<p class="qtext">${DIR[start].a} ${DIR[start].n}’${DIR[start].e} bakıyorsun.</p>
           <div class="steps2${hide?' hide':''}" style="margin-top:12px">${steps.map((t,i)=>`<span style="--d:${(i*gap).toFixed(2)}s;--h:${(i*gap+gap*.9).toFixed(2)}s">${i+1}. ${t.t}</span>`).join('')}</div>`;
         const trace=[DIR[start].n];let x=start;steps.forEach(t=>{x=(x+t.d+4)%4;trace.push(DIR[x].n)});
         return{html,options:DIR.map(D=>({label:`${D.a} ${D.n}`,value:D.n,key:D.k,keyLabel:''})),correct:DIR[d].n,correctLabel:DIR[d].n+' ('+trace.join(' → ')+')',
@@ -3278,4 +3412,5 @@ register({id:'ayna',name:'Ayna mı?',cat:'uzamsal',skill:'Zihinsel döndürme',g
   }});
 })();
 </script>
-<script>K.home();</script></body></html>
+<script>K.home();
+if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});</script></body></html>
